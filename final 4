@@ -1,86 +1,105 @@
+
 from pybricks.tools import StopWatch, wait
 from umath import pi
-from parameters import * 
+from parameters import *
+from pid import pid 
 
-diameter = 62.4
+target_angle = 0 
+diameter = 56
 
 def calculate_distance():
     circumference = diameter * pi
-    left_degrees= abs(left_wheel_motors.angle())
+    left_degrees = abs(left_wheel_motors.angle())
     right_degrees = abs(right_wheel_motors.angle())
 
     average_degrees = (left_degrees + right_degrees) / 2 
-    wheel_r = average_degrees/360 
+    wheel_r = average_degrees / 360 
     travelled_d = circumference * wheel_r
     return travelled_d
 
-def calculate_profile(max_velocity,target_distance,acceleration):
-    max_v=abs(max_velocity)
-    accel=abs(acceleration)
+def calculate_profile(max_velocity, target_distance, acceleration):
+    max_v = abs(max_velocity)
+    accel = abs(acceleration)
     profile_distance = abs(target_distance)
-
-
+    
     speed_distance = (max_v ** 2) / (2 * accel)
 
     if profile_distance >= speed_distance * 2:
         acceleration_distance = speed_distance
         deceleration_distance = speed_distance
         profile_speed = max_v
-
     else:
         acceleration_distance = profile_distance / 2
         deceleration_distance = profile_distance / 2
         profile_speed = (2 * accel * acceleration_distance) ** 0.5
 
-    return (acceleration_distance,deceleration_distance,profile_speed)
+#        error = target_angle - hub.imu.heading()
+#        p = kp * error
+#        if dt > 0:
+#            d = kd * (error - last_error) / dt
+#        else:
+#            d = 0
+#        turn_rate = p + d
+#        last_error = error
+
+    return (acceleration_distance, deceleration_distance, profile_speed)
     
-def motion_profile(max_velocity,target_distance,acceleration):
-   
+def motion_profile_final(max_velocity, target_distance, acceleration,target_angle=0,kp=12, kd=0.27):
     timer = StopWatch()
-  
+
     drive_base.stop()
     drive_base.reset()
 
     target_d = target_distance
-    max_v=abs(max_velocity)
-    accel=abs(acceleration)
+    max_v = abs(max_velocity)
+    accel = abs(acceleration)
     profile_distance = abs(target_d)
     
-    left_wheel_motorshk.reset_angle(0)
+    left_wheel_motors.reset_angle(0)
     right_wheel_motors.reset_angle(0)
+    hub.imu.reset_heading(0)
     
     travelled_d = 0
     speed = 0
     Direction = 1
     min_speed = 50
-    last_time = 0
+    last_time = 0  
 
-   
     if target_d < 0:
-        Direction = -1              
+        Direction = -1               
 
-    
-    acceleration_distance, deceleration_distance, profile_speed = calculate_profile(max_velocity, target_distance, acceleration) 
+    acceleration_distance, deceleration_distance, profile_speed = calculate_profile(max_velocity, target_distance, acceleration)
 
-    while travelled_d < profile_distance:
-        now = timer.time()              
+    last_error = target_angle - hub.imu.heading() 
+
+    while travelled_d < profile_distance:     
+        now = timer.time()          
         dt = (now - last_time) / 1000      
-        last_time = now        
     
         travelled_d = calculate_distance()
         remaining_distance = profile_distance - travelled_d
 
         if travelled_d < acceleration_distance:
-            speed = min(speed + accel * dt , profile_speed)
+            speed = min(speed + accel * dt, profile_speed)
+            
 
         elif remaining_distance > deceleration_distance:
             speed = profile_speed
 
         else:
             speed = max(speed - accel * dt, min_speed)
+        
+        error = target_angle - hub.imu.heading()
+        p = kp * error
+        if dt > 0:
+            d = kd * (error - last_error) / dt
+        else:
+            d = 0
+        turn_rate = p + d
+        last_error = error
+        last_time = now
 
-        drive_base.drive(speed * Direction, 0)
-        wait(10)
-
+        drive_base.drive(speed * Direction, turn_rate)
+        wait(10)  
+    print(now)
     drive_base.stop()
-    print(timer.time())
