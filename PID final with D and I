@@ -1,7 +1,7 @@
 from pybricks.tools import wait, StopWatch
 from parameters import *
 
-def pid(max_velocity,target_angle,kp=8,kd=0.3,ki=0.1,tolerance_degree=1,settle_time_ms=50,timeout_ms=5000,integral_limit=100):
+def pid(max_velocity,target_angle,kp=13.2,kd=0.27,ki=0.1,tolerance_degree=1,settle_time_ms=50,timeout_ms=5000,integral_limit=100):
 
     left_wheel_motors.stop()
     right_wheel_motors.stop()
@@ -41,7 +41,7 @@ def pid(max_velocity,target_angle,kp=8,kd=0.3,ki=0.1,tolerance_degree=1,settle_t
         else:
             on_target = 0
 
-            integral += dt * error
+            integral += dt  * error
             integral = max(-integral_limit, min(integral, integral_limit))
 
             p = kp * error
